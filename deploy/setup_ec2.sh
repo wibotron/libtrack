@@ -1,7 +1,19 @@
+#!/bin/bash
+# setup_ec2.sh - menyiapkan LibTrack pada Ubuntu (satu codebase, banyak deploy).
+# Nilai konfigurasi diberikan lewat environment variable, bukan ditulis di kode:
+#   REPO_URL        (wajib)  alamat repositori Git
+#   ADMIN_EMAIL     (wajib)  email akun Petugas awal
+#   ADMIN_PASSWORD  (wajib)  kata sandi akun Petugas awal
+#   SECRET_KEY      (opsional) bila kosong, dibangkitkan acak dan disimpan di /etc/libtrack.env
+#   API_BASE        (opsional) alamat API untuk front-end, bawaan "" (same-origin)
+#   CORS_ORIGINS    (opsional) bawaan kosong (same-origin sehingga CORS tidak diperlukan)
 set -euo pipefail
-REPO_URL="https://github.com/rdzvoltgt3/tugas-11-komputasi-awan-libtrack.git"
+: "${REPO_URL:?REPO_URL wajib diisi}"
+: "${ADMIN_EMAIL:?ADMIN_EMAIL wajib diisi}"
+: "${ADMIN_PASSWORD:?ADMIN_PASSWORD wajib diisi}"
 APP_DIR=/opt/libtrack
-SECRET_KEY="${SECRET_KEY:-7f7a187b1b6d6eee69fc572da2eedcde5c073bd4feeef1fc}"
+ENV_FILE=/etc/libtrack.env
+SECRET_KEY="${SECRET_KEY:-$(python3 -c 'import secrets; print(secrets.token_hex(32))')}"
 
 apt-get update -y
 apt-get install -y nginx python3-venv python3-pip git curl
@@ -10,7 +22,20 @@ rm -rf "$APP_DIR" && git clone "$REPO_URL" "$APP_DIR"
 python3 -m venv "$APP_DIR/venv"
 "$APP_DIR/venv/bin/pip" install -r "$APP_DIR/backend/requirements.txt"
 
-echo 'window.API_BASE = "";' > "$APP_DIR/frontend/js/config.js"
+# Konfigurasi front-end khusus deploy ini (berkas ini diabaikan Git)
+echo "window.API_BASE = \"${API_BASE:-}\";" > "$APP_DIR/frontend/js/config.js"
+
+# Konfigurasi back-end disimpan di luar kode, hanya dapat dibaca root
+umask 077
+cat > "$ENV_FILE" <<EOF
+APP_ENV=production
+PORT=5000
+SECRET_KEY=$SECRET_KEY
+ADMIN_EMAIL=$ADMIN_EMAIL
+ADMIN_PASSWORD=$ADMIN_PASSWORD
+CORS_ORIGINS=${CORS_ORIGINS:-}
+EOF
+umask 022
 
 cat > /etc/systemd/system/libtrack.service <<EOF
 [Unit]
@@ -18,7 +43,7 @@ Description=LibTrack backend (Gunicorn)
 After=network.target
 [Service]
 WorkingDirectory=$APP_DIR/backend
-Environment=SECRET_KEY=$SECRET_KEY
+EnvironmentFile=$ENV_FILE
 ExecStart=$APP_DIR/venv/bin/gunicorn -w 2 -b 127.0.0.1:5000 app:app
 Restart=always
 [Install]

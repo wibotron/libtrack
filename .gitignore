@@ -1,4 +1,20 @@
+# Python
 __pycache__/
 *.pyc
 venv/
+.venv/
+.pytest_cache/
+
+# Konfigurasi & rahasia (Twelve-Factor: config di luar kode)
 .env
+*.env
+!.env.example
+
+# Node
+node_modules/
+
+# Konfigurasi front-end per lingkungan
+frontend/js/config.js
+
+# Lain-lain
+.DS_Store

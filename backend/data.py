@@ -1,6 +1,7 @@
 """Penyimpanan hardcoded (tanpa database) - sesuai ketentuan Tugas 9."""
 from datetime import date, timedelta
 from werkzeug.security import generate_password_hash
+from config import Config
 
 T = date.today()
 d = lambda n: (T + timedelta(days=n)).isoformat()
@@ -20,7 +21,11 @@ loans = [
     {"id": 1, "book_id": 1, "member_id": 1, "loan_date": d(-4), "due_date": d(3), "return_date": None, "status": "borrowed", "fine": 0},
     {"id": 2, "book_id": 2, "member_id": 2, "loan_date": d(-11), "due_date": d(-4), "return_date": None, "status": "borrowed", "fine": 0},
 ]
-users = [  # demo: admin@libtrack.com / admin123
-    {"id": 1, "name": "Petugas Perpustakaan", "email": "admin@libtrack.com",
-     "password": generate_password_hash("admin123"), "role": "Petugas"},
-]
+users = []  # akun awal dibentuk dari konfigurasi (lihat seed_admin)
+
+
+def seed_admin():
+    """Membuat akun Petugas awal dari environment (ADMIN_EMAIL, ADMIN_PASSWORD)."""
+    if Config.ADMIN_EMAIL and Config.ADMIN_PASSWORD and not users:
+        users.append({"id": 1, "name": Config.ADMIN_NAME, "email": Config.ADMIN_EMAIL,
+                      "password": generate_password_hash(Config.ADMIN_PASSWORD), "role": "Petugas"})

@@ -1,16 +1,20 @@
 """LibTrack - Backend REST API (Flask). Data disimpan di memori (data.py)."""
-import os, socket
+import socket
 from datetime import date, timedelta
 from flask import Flask, jsonify, request, g
 from itsdangerous import URLSafeTimedSerializer, BadSignature, SignatureExpired
 from werkzeug.security import generate_password_hash, check_password_hash
 import data
+from config import Config
+
+Config.validate()  # gagal cepat bila konfigurasi tidak lengkap
+data.seed_admin()
 
 app = Flask(__name__)
 # Token ditandatangani (stateless) -> valid di semua instance di belakang load balancer
-SECRET = os.environ.get("SECRET_KEY", "dev-secret-ubah-di-produksi")
-signer = URLSafeTimedSerializer(SECRET)
-LOAN_DAYS, FINE_PER_DAY = 7, 1000
+signer = URLSafeTimedSerializer(Config.SECRET_KEY)
+LOAN_DAYS, FINE_PER_DAY = Config.LOAN_DAYS, Config.FINE_PER_DAY
+TOKEN_MAX_AGE = Config.TOKEN_MAX_AGE_HOURS * 3600
 
 
 def err(msg, code=400):
@@ -44,7 +48,12 @@ def need(body, fields):
 
 @app.after_request
 def cors(resp):
-    resp.headers["Access-Control-Allow-Origin"] = "*"
+    origin = request.headers.get("Origin", "")
+    if "*" in Config.CORS_ORIGINS:
+        resp.headers["Access-Control-Allow-Origin"] = "*"
+    elif origin in Config.CORS_ORIGINS:
+        resp.headers["Access-Control-Allow-Origin"] = origin
+        resp.headers["Vary"] = "Origin"
     resp.headers["Access-Control-Allow-Headers"] = "Content-Type, Authorization"
     resp.headers["Access-Control-Allow-Methods"] = "GET, POST, PUT, DELETE, OPTIONS"
     return resp
@@ -57,7 +66,7 @@ def guard():
         return None
     token = request.headers.get("Authorization", "").replace("Bearer ", "")
     try:
-        g.user = signer.loads(token, max_age=8 * 3600)
+        g.user = signer.loads(token, max_age=TOKEN_MAX_AGE)
     except (BadSignature, SignatureExpired):
         return err("Belum login atau sesi berakhir", 401)
     if request.method in ("POST", "PUT", "DELETE") and g.user["role"] != "Petugas":
@@ -284,4 +293,4 @@ def loans_delete(id):
 
 
 if __name__ == "__main__":
-    app.run(host="0.0.0.0", port=int(os.environ.get("PORT", 5000)))
+    app.run(host=Config.HOST, port=Config.PORT, debug=not Config.IS_PRODUCTION)

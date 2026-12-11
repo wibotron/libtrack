@@ -1,0 +1,17 @@
+{
+  "name": "libtrack-frontend",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Front-end statis LibTrack (HTML, CSS, JavaScript tanpa proses build).",
+  "scripts": {
+    "start": "http-server . -p 8080 -c-1",
+    "config": "node -e \"const f=require('fs');if(!f.existsSync('js/config.js'))f.copyFileSync('js/config.example.js','js/config.js')\"",
+    "build": "node -e \"const f=require('fs'),v=process.env.API_BASE;if(process.env.VERCEL&&v===undefined){console.error('ERROR: API_BASE wajib diatur pada environment variables Vercel.');process.exit(1)}if(v!==undefined){f.writeFileSync('js/config.js','window.API_BASE = '+JSON.stringify(v)+';\\n')}else if(!f.existsSync('js/config.js')){f.copyFileSync('js/config.example.js','js/config.js')}\""
+  },
+  "devDependencies": {
+    "http-server": "14.1.1"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}

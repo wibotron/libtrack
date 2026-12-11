@@ -1,5 +1,5 @@
 /* LibTrack frontend - vanilla JS SPA, komunikasi ke backend via HTTP (fetch + JSON) */
-const API = window.API_BASE || "";
+const API = window.API_BASE ?? "";
 const $ = (s, r = document) => r.querySelector(s);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const rp = n => "Rp" + Number(n || 0).toLocaleString("id-ID");
